@@ -1,0 +1,123 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'createdAt']) &&
+        data.uid is string && data.uid == request.auth.uid && data.uid == userId &&
+        data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdvisory(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'queryMarathi',
+          'matchedTitleMr',
+          'matchedTitleEn',
+          'cosineSimilarity',
+          'diagnosisMarathi',
+          'marathiReply',
+          'urgencyLevel',
+          'department',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'queryMarathi',
+          'matchedTitleMr',
+          'matchedTitleEn',
+          'cosineSimilarity',
+          'diagnosisMarathi',
+          'marathiReply',
+          'urgencyLevel',
+          'department',
+          'createdAt'
+        ]) &&
+        data.userId is string && data.userId == request.auth.uid && data.userId == userId &&
+        data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.queryMarathi is string && data.queryMarathi.size() >= 1 && data.queryMarathi.size() <= 2000 &&
+        data.matchedTitleMr is string && data.matchedTitleMr.size() >= 1 && data.matchedTitleMr.size() <= 300 &&
+        data.matchedTitleEn is string && data.matchedTitleEn.size() >= 1 && data.matchedTitleEn.size() <= 300 &&
+        (data.cosineSimilarity is number) && data.cosineSimilarity >= -1 && data.cosineSimilarity <= 1 &&
+        data.diagnosisMarathi is string && data.diagnosisMarathi.size() >= 1 && data.diagnosisMarathi.size() <= 500 &&
+        data.marathiReply is string && data.marathiReply.size() >= 1 && data.marathiReply.size() <= 2000 &&
+        data.urgencyLevel in ['low', 'moderate', 'high', 'critical', 'unassessed'] &&
+        data.department is string && data.department.size() >= 1 && data.department.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.keys().hasAll(['userId', 'role', 'persona', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'role', 'persona', 'content', 'createdAt']) &&
+        data.userId is string && data.userId == request.auth.uid && data.userId == userId &&
+        data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.role in ['user', 'assistant'] &&
+        data.persona is string && data.persona.size() >= 1 && data.persona.size() <= 64 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 10000 &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow create: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName']);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /advisories/{advisoryId} {
+        allow get: if isValidId(userId) && isValidId(advisoryId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(advisoryId) && isOwner(userId) &&
+          isValidAdvisory(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if isValidId(userId) && isValidId(advisoryId) && isOwner(userId) &&
+          isValidAdvisory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['urgencyLevel', 'department']);
+        allow delete: if isValidId(userId) && isValidId(advisoryId) && isOwner(userId);
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(messageId) && isOwner(userId) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+    }
+  }
+}

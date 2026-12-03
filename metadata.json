@@ -1,0 +1,6 @@
+{
+  "name": "KrishiVani — Marathi Farmer Voice Advisory",
+  "description": "Step-by-step Marathi farmer voice chatbot showing live Speech-to-Text, semantic and multimodal Farm Knowledge Base matching with gemini-embedding-2, agronomy solution synthesis, and Marathi Text-to-Speech reply.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

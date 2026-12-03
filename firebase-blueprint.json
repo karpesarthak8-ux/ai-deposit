@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated KrishiVani user profile linked to Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Authentication UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User display name.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile creation."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt"]
+    },
+    "SavedAdvisory": {
+      "title": "SavedAdvisory",
+      "description": "Saved Marathi farmer voice advisory record with semantic match score and triage metadata.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Authentication UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "queryMarathi": {
+          "type": "string",
+          "description": "Transcribed or entered Marathi farmer query.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "matchedTitleMr": {
+          "type": "string",
+          "description": "Top matched Farm Knowledge Base entry title in Marathi.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "matchedTitleEn": {
+          "type": "string",
+          "description": "Top matched Farm Knowledge Base entry title in English.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "cosineSimilarity": {
+          "type": "number",
+          "description": "Cosine similarity score from gemini-embedding-2."
+        },
+        "diagnosisMarathi": {
+          "type": "string",
+          "description": "Synthesized diagnosis in Marathi.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "marathiReply": {
+          "type": "string",
+          "description": "Spoken-style Marathi advisory response.",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "urgencyLevel": {
+          "type": "string",
+          "enum": ["low", "moderate", "high", "critical", "unassessed"],
+          "description": "Triage urgency level."
+        },
+        "department": {
+          "type": "string",
+          "description": "Routed agronomy department category.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "queryMarathi",
+        "matchedTitleMr",
+        "matchedTitleEn",
+        "cosineSimilarity",
+        "diagnosisMarathi",
+        "marathiReply",
+        "urgencyLevel",
+        "department",
+        "createdAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Persisted multi-turn advisor chat message.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Authentication UID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"],
+          "description": "Message author role."
+        },
+        "persona": {
+          "type": "string",
+          "description": "Active assistant role label.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "content": {
+          "type": "string",
+          "description": "Message text content.",
+          "minLength": 1,
+          "maxLength": 10000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": ["userId", "role", "persona", "content", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile document owned by the authenticated user."
+    },
+    "/users/{userId}/advisories/{advisoryId}": {
+      "schema": { "$ref": "#/entities/SavedAdvisory" },
+      "description": "Saved farmer voice advisories owned by the user."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Saved advisor chat messages owned by the user."
+    }
+  }
+}
